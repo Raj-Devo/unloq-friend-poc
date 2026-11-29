@@ -245,7 +245,7 @@ export const DEMO_USERS: Record<string, { userKey: "A" | "B"; label: string }> =
   "9000000002": { userKey: "B", label: "Demo person B" },
   "8905464493": { userKey: "A", label: "Piyush (demo person A data)" },
 };
-// Extra numbers that get person A's demo data, e.g. UNLOQ_EXTRA_DEMO_PHONES=8905464493 (kept out of the repo).
+// Extra numbers that get person A's demo data, e.g. UNLOQ_EXTRA_DEMO_PHONES=8905464493.
 for (const phone of (process.env.UNLOQ_EXTRA_DEMO_PHONES ?? "").split(",").map((p) => p.trim()).filter(Boolean)) {
   DEMO_USERS[phone] = { userKey: "A", label: "Demo person A" };
 }
