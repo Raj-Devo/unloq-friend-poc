@@ -37,10 +37,11 @@ Keep the terminal open. A new run gives a new URL, so re-add the connector after
 ## Tests
 
 ```sh
-node test/smoke.ts               # 19 checks: tools, maths, no codes leak, intelligence picks
+node test/smoke.ts               # 20 checks: tools, maths, no codes leak, intelligence picks
 node test/oauth-flow.ts          # 15 checks: the OAuth flow Claude/ChatGPT run, per-person data
 WIDGET_TOOL=recommend_for_me node test/widget-render.mjs <path-to-playwright> out.png
 node eval/run.ts                 # 40 conversations through Claude with the connector, plus a reviewer
+node eval/discovery.ts           # is Unloq found without being named? 14 questions, tool search on, a rival deals connector installed
 node eval/signals-report.ts      # what Unloq learns: structured needs only, never chat text
 ```
 
@@ -53,7 +54,10 @@ node eval/signals-report.ts      # what Unloq learns: structured needs only, nev
   the access token and is the only way the server knows who it is talking to. Demo OTP for now;
   production would call Unloq's OTP service.
 - **Tools** (`src/server.ts`): `recommend_for_me`, `find_my_vouchers`, `find_deals`, `best_way_to_pay`,
-  `remember_for_me`, `my_saved_list`, `record_order`.
+  `bank_and_card_offers`, `remember_for_me`, `my_saved_list`, `record_order`, plus three starter prompts.
+- **Discoverability**: server and tool descriptions use the words shoppers use (deals, coupons, bank offers,
+  best price). `eval/discovery.ts` measures whether the assistant finds Unloq unprompted; directory listing
+  copy is in `listing/LISTING.md`.
 - **Intelligence** (`src/intelligence.ts`, data in `src/data/activity.ts`): ranks vouchers by intent
   (cart, visits, restock timing, expiry), picks cross-brand pairings only when the person has shown
   interest in the second brand, and finds things worth waiting for. Every score carries its reasons.

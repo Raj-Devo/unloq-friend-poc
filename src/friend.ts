@@ -259,6 +259,25 @@ export class Friend {
     };
   }
 
+  // Bank, card and UPI offers across the network, optionally for one bank or payment method.
+  bankOffers(args: { bank?: string; method?: string }) {
+    const bank = args.bank?.toLowerCase();
+    const method = args.method?.toUpperCase();
+    const offers = PAYMENT_OFFERS.filter((o) => (!bank || o.issuer.toLowerCase().includes(bank) || o.funder.toLowerCase().includes(bank)) && (!method || o.methods.includes(method)));
+    return {
+      offers: offers.map((o) => ({
+        offer_id: o.offerId,
+        pay_with: `${o.methods.join("/")} (${o.issuer})`,
+        benefit: o.discountType === "PERCENTAGE" ? `${o.value}% off up to ${inr(o.maxRewardInr)}` : `${inr(o.value)} off`,
+        min_order: inr(o.minOrderInr),
+        at_brands: o.brandIds.map((id) => brandById(id)?.name),
+      })),
+      how_a_friend_uses_this: offers.length
+        ? "Say where the card or UPI offer works and its minimum order. If the person has a purchase in mind, best_way_to_pay gives the exact final price."
+        : "No matching bank or UPI offer in the Unloq network right now. Say so plainly.",
+    };
+  }
+
   // Demo of the promoter flow: after an order at a brand, issue the unlock reward.
   // In production this is the thank-you page flow plus a reserved partner voucher.
   async recordOrder(args: { brand: string; orderTotalInr: number }) {

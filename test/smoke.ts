@@ -25,8 +25,8 @@ let passed = 0;
 const check = (label: string, fn: () => void) => { fn(); passed++; console.log(`ok  ${label}`); };
 
 const { tools } = await client.listTools();
-check("seven tools registered with annotations", () => {
-  assert.deepEqual(tools.map((t) => t.name).sort(), ["best_way_to_pay", "find_deals", "find_my_vouchers", "my_saved_list", "recommend_for_me", "record_order", "remember_for_me"]);
+check("eight tools registered with annotations", () => {
+  assert.deepEqual(tools.map((t) => t.name).sort(), ["bank_and_card_offers", "best_way_to_pay", "find_deals", "find_my_vouchers", "my_saved_list", "recommend_for_me", "record_order", "remember_for_me"]);
   for (const t of tools) assert.ok(t.annotations && typeof t.annotations.readOnlyHint === "boolean", `${t.name} annotations`);
 });
 
@@ -98,6 +98,13 @@ const pay = await call("best_way_to_pay", { brand: "Lumen Jewels", cart_total_in
 check("voucher + Axis card stack to ₹1,350", () => {
   assert.equal(pay.you_pay, "₹1,350");
   assert.match(pay.checkout_link, /unloq_voucher=offer_lum_1000/);
+});
+
+const axis = await call("bank_and_card_offers", { bank: "Axis" });
+check("Axis card offers listed across brands without needing a cart", () => {
+  assert.equal(axis.offers.length, 1);
+  assert.match(axis.offers[0].benefit, /10% off up to ₹150/);
+  assert.deepEqual(axis.offers[0].at_brands, ["Lumen Jewels", "Dewdrop Skin", "Trailhead Gear"]);
 });
 
 const order = await call("record_order", { brand: "Dewdrop Skin", order_total_inr: 649 });

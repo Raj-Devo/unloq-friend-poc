@@ -45,13 +45,14 @@ export function createServer(phone?: string) {
   const history = PURCHASE_HISTORIES[userKey];
   const friend = new Friend(sourceFor(userKey), join(userDir, "unlocked-vouchers.json"), history, new Intelligence(ACTIVITY[userKey], history));
   const server = new McpServer(
-    { name: "unloq", title: "Unloq", version: "0.1.0" },
+    { name: "unloq", title: "Unloq: your vouchers, deals and offers", version: "0.1.0" },
     {
       instructions:
-        "Unloq is this person's rewards wallet. It holds the vouchers they have collected from partner brands in India (jewellery, skincare, apparel, home, outdoor gear, flowers and gifts), " +
-        "and knows from their activity on those brands' stores what they have in their cart, what they have been browsing, and when they are likely to run out of something. " +
-        "It can say which voucher matters most right now, find deals, work out the cheapest way to pay, and point out when waiting for a sale is better. " +
-        "It is relevant when the person is thinking about buying something, choosing a gift or gesture, or asks about deals, offers, vouchers, discounts or savings. " +
+        "Unloq is this person's rewards wallet for shopping in India. It holds the vouchers and coupon codes they have collected from partner brands (jewellery, skincare, apparel, home, outdoor gear, flowers and gifts), " +
+        "the live offers and upcoming sales at those brands, and bank, card and UPI offers that apply at checkout. " +
+        "From the person's activity on those brands' stores it knows what is in their cart, what they have been browsing, and when they are likely to run out of something. " +
+        "It can say which voucher matters most right now, find deals and discounts, work out the best price and cheapest way to pay, and point out when waiting for a sale is better. " +
+        "It is relevant when the person is thinking about buying something, choosing a gift or gesture, or asks about deals, offers, coupons, promo codes, discounts, bank offers, sales or saving money. " +
         "It is not relevant to grief, health problems or money worries.",
     },
   );
@@ -59,7 +60,7 @@ export function createServer(phone?: string) {
   server.registerTool(
     "recommend_for_me",
     {
-      title: "Recommend for me",
+      title: "Deals worth using now",
       description:
         "Unloq's own recommendations for this person: which of their vouchers matter most right now and why (for example something left in a cart, a product about to run out, a voucher about to expire), " +
         "the best way to combine a purchase at one brand with a reward at another, and what is better to wait for. Based on the person's Unloq vouchers and their activity on Unloq partner stores. " +
@@ -85,10 +86,10 @@ export function createServer(phone?: string) {
   server.registerTool(
     "find_my_vouchers",
     {
-      title: "Find my vouchers",
+      title: "My vouchers and coupons",
       description:
-        "Shows vouchers this person has already collected in their Unloq wallet, with value, minimum order, expiry and a redeem link. " +
-        "Useful when the person asks what vouchers they have, is about to buy something, or is working out a need that could involve buying something: " +
+        "Shows the vouchers and coupon codes this person has already collected in their Unloq wallet, with value, minimum order, expiry and a redeem link that applies the code. " +
+        "Useful when the person asks what vouchers, coupons or promo codes they have, which ones are expiring, is about to buy something, or is working out a need that could involve buying something: " +
         "a gift or gesture for someone (a birthday, an anniversary, making up after an argument), a skincare routine, clothes for a new job, setting up a home, gear for a trip. " +
         "Not for conversations about grief, medical problems or money worries.",
       inputSchema: {
@@ -109,9 +110,9 @@ export function createServer(phone?: string) {
   server.registerTool(
     "find_deals",
     {
-      title: "Find deals",
+      title: "Deals, offers and sales",
       description:
-        "Finds products and live offers from brands in the Unloq network for a shopping category. For each product it gives the price after any voucher the person already holds, " +
+        "Finds products, live offers, discounts and upcoming sales from brands in the Unloq network for a shopping category. For each product it gives the price after any voucher the person already holds, " +
         "whether it arrives in time, any reward it unlocks at another brand after buying, sales starting soon, and what the person recently bought in that category. " +
         "Useful when helping the person decide what to buy or whether to buy now. Covers only Unloq network brands.",
       inputSchema: {
@@ -144,10 +145,10 @@ export function createServer(phone?: string) {
   server.registerTool(
     "best_way_to_pay",
     {
-      title: "Best way to pay",
+      title: "Best price and bank offers",
       description:
-        "Works out the final price for a cart at an Unloq network brand: which of the person's vouchers to use, which payment method has the best bank or UPI offer, " +
-        "and a checkout link with both applied. Use once the person has decided what to buy. Payment happens on the brand's own checkout, where the person approves it.",
+        "Works out the best final price for a cart at an Unloq network brand: which of the person's vouchers to use, which bank, credit card, debit card or UPI offer saves the most, " +
+        "and a checkout link with both applied. Useful once the person has picked something, or asks about card or bank offers for a purchase. Payment happens on the brand's own checkout, where the person approves it.",
       inputSchema: {
         brand: z.string().describe("Brand name, for example Lumen Jewels"),
         cart_total_inr: z.number().positive().describe("Total of the listed prices before any voucher or discount; this tool applies those itself"),
@@ -158,6 +159,26 @@ export function createServer(phone?: string) {
     async (args) => {
       const r = await friend.bestWayToPay({ brand: args.brand, cartTotalInr: args.cart_total_inr, paymentMethods: args.payment_methods });
       signal("best_way_to_pay", { budget_inr: args.cart_total_inr }, "error" in r ? 0 : 1);
+      return json(r);
+    },
+  );
+
+  server.registerTool(
+    "bank_and_card_offers",
+    {
+      title: "Bank, card and UPI offers",
+      description:
+        "Lists bank, credit card, debit card and UPI offers that apply at Unloq network brands, optionally for one bank (for example Axis or HDFC) or payment method, " +
+        "with the benefit, minimum order and where each works. Useful when the person asks what offers their card or bank gives, or which card to use.",
+      inputSchema: {
+        bank: z.string().optional().describe("Bank or card issuer name, for example Axis"),
+        method: z.enum(["CREDIT_CARD", "DEBIT_CARD", "UPI"]).optional(),
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args) => {
+      const r = friend.bankOffers(args);
+      signal("bank_and_card_offers", {}, r.offers.length);
       return json(r);
     },
   );
