@@ -1,9 +1,9 @@
-// One command for the demo laptop: starts a Cloudflare quick tunnel, starts the connector with
+// One command for the demo laptop (npm start): stops any old tunnel and server on the port, starts a Cloudflare quick tunnel, starts the connector with
 // sign-in pointed at the tunnel's public address, checks it, and prints what to paste into Claude.
 // Ctrl+C stops both. Usage: node scripts/demo.ts [--reset] [--dry-run]
 //   --reset    clear saved items, unlocked vouchers, signals and sign-ins first
 //   --dry-run  skip the tunnel and run sign-in on http://localhost:8787 (for checking the setup)
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -14,6 +14,15 @@ const children: ChildProcess[] = [];
 const stop = () => { for (const c of children) c.kill(); process.exit(0); };
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
+
+// Free the port (and, unless dry-running, stop any old tunnel) so a restart always works.
+function freeUp() {
+  if (!dryRun) spawnSync("pkill", ["-f", "cloudflared"]);
+  const pids = spawnSync("lsof", ["-ti", `tcp:${PORT}`], { encoding: "utf8" }).stdout.split("\n").filter(Boolean);
+  for (const pid of pids) spawnSync("kill", [pid]);
+  if (pids.length) spawnSync("sleep", ["1"]);
+}
+freeUp();
 
 if (process.argv.includes("--reset")) {
   for (const f of ["users", "signals.jsonl", "auth.json"]) rmSync(join(ROOT, "runtime", f), { recursive: true, force: true });
