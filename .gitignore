@@ -1,0 +1,5 @@
+node_modules/
+runtime/
+eval/results/
+*.log
+.DS_Store
