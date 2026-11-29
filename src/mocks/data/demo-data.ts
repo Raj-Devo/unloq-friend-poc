@@ -243,8 +243,13 @@ const HISTORY_B = [
 export const DEMO_USERS: Record<string, { userKey: "A" | "B"; label: string }> = {
   "9000000001": { userKey: "A", label: "Demo person A" },
   "9000000002": { userKey: "B", label: "Demo person B" },
+  "8905464493": { userKey: "A", label: "Piyush (demo person A data)" },
 };
-export const DEMO_OTP = "123456";
-export const DEMO_WALLETS = { A: WALLET_A, B: WALLET_B };
-export const PURCHASE_HISTORIES = { A: HISTORY_A, B: HISTORY_B };
+// Extra numbers that get person A's demo data, e.g. UNLOQ_EXTRA_DEMO_PHONES=8905464493 (kept out of the repo).
+for (const phone of (process.env.UNLOQ_EXTRA_DEMO_PHONES ?? "").split(",").map((p) => p.trim()).filter(Boolean)) {
+  DEMO_USERS[phone] = { userKey: "A", label: "Demo person A" };
+}
+// Any other phone signs in fine (authentication) but has no vouchers or activity (authorisation).
+export const DEMO_WALLETS = { A: WALLET_A, B: WALLET_B, N: {} };
+export const PURCHASE_HISTORIES = { A: HISTORY_A, B: HISTORY_B, N: [] as typeof HISTORY_A };
 export type UserKey = keyof typeof DEMO_WALLETS;

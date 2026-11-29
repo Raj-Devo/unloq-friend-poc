@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 
 const BASE = "http://localhost:8788";
 const REDIRECT = "https://claude.ai/api/mcp/auth_callback";
-const server = spawn(process.execPath, [new URL("../src/http.ts", import.meta.url).pathname], {
+const server = spawn(process.execPath, [new URL("../index.ts", import.meta.url).pathname], {
   env: { ...process.env, PORT: "8788", PUBLIC_URL: BASE, UNLOQ_OTP_RESEND_MS: "1500", UNLOQ_IP_SEND_LIMIT: "14", UNLOQ_POC_DATA_DIR: mkdtempSync(join(tmpdir(), "unloq-oauth-")) },
   stdio: ["ignore", "pipe", "inherit"],
 });
@@ -83,8 +83,8 @@ try {
     return fetch(asMeta.token_endpoint, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: reg.client_id, ...params }) });
   }
 
-  const unknown = await begin("9999999999");
-  await check("unknown phone gets no code", () => { assert.equal(unknown.send.status, 400); assert.match(unknown.sendHtml, /No Unloq vouchers/); });
+  const short = await begin("12345");
+  await check("a number that is not 10 digits gets no code", () => { assert.equal(short.send.status, 400); assert.match(short.sendHtml, /10-digit/); });
 
   const w = await begin("9000000001");
   await check("code page masks the phone and the code is a random 6 digits printed in the terminal", async () => {
@@ -155,7 +155,7 @@ try {
     assert.ok(meA.scopes.includes("wallet") && meA.token_expires_in_minutes > 50);
   });
 
-  const { signBackendToken, verifyBackendToken, identityFor } = await import("../src/identity.ts");
+  const { signBackendToken, verifyBackendToken, identityFor } = { ...(await import("../src/identity/backend-token.ts")), ...(await import("../src/identity/identity.ts")) };
   await check("backend token: verifies, carries the actor id and not the phone, rejects tampering and expiry", () => {
     const t = signBackendToken(identityFor("9000000001"));
     assert.equal(verifyBackendToken(t).actorId, meA.actor_id);
@@ -172,6 +172,19 @@ try {
     const w = await tool(refreshed.access_token, "find_my_vouchers");
     assert.ok(w.vouchers_that_fit.some((v: any) => v.brand === "Lumen Jewels"));
   });
+
+  const nu = await signIn("9876543210");
+  const nuCode = new URL(nu.login.headers.get("location")!).searchParams.get("code")!;
+  const nuTok = await (await token({ grant_type: "authorization_code", code: nuCode, code_verifier: nu.verifier, redirect_uri: REDIRECT, resource: `${BASE}/mcp` })).json();
+  const nuMe = await tool(nuTok.access_token, "whoami");
+  const nuWallet = await tool(nuTok.access_token, "find_my_vouchers");
+  await check("any phone authenticates, but a new number gets an empty wallet, not anyone else's", () => {
+    assert.equal(nuMe.phone, "98******10");
+    assert.equal(nuWallet.vouchers_that_fit.length, 0);
+  });
+  await tool(nuTok.access_token, "remember_for_me", { kind: "wishlist", text: "new user item" });
+  const aSaved = await tool(tokA.access_token, "my_saved_list");
+  await check("a new number's saved items are not visible to demo person A", () => assert.ok(!JSON.stringify(aSaved).includes("new user item")));
 
   let ipBlocked = "";
   for (let i = 0; i < 14 && !ipBlocked.includes("Too many code requests"); i++) ipBlocked = (await begin("9999999999")).sendHtml;

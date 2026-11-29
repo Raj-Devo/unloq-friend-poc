@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 const dataDir = mkdtempSync(join(tmpdir(), "unloq-poc-smoke-"));
 const transport = new StdioClientTransport({
   command: process.execPath,
-  args: [new URL("../src/stdio.ts", import.meta.url).pathname],
+  args: [new URL("../index.ts", import.meta.url).pathname, "--stdio"],
   env: { ...process.env, UNLOQ_POC_DATA_DIR: dataDir } as Record<string, string>,
 });
 const client = new Client({ name: "smoke", version: "0" });

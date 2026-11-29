@@ -46,20 +46,38 @@ node eval/signals-report.ts      # what Unloq learns: structured needs only, nev
 
 `eval/run.ts` uses the Claude Code CLI, so it bills to whoever is logged in to `claude` (under $1 a run).
 
-## How it fits together
+## Structure
 
-- **Sign-in** (`src/auth.ts`): OAuth with dynamic client registration, PKCE and rotating refresh
+```
+index.ts                  entry: HTTP connector, or --stdio
+src/
+  config.ts               env and runtime paths
+  app.ts                  express app: logging, sign-in routes, /mcp
+  middleware/             request logger, bearer auth (phone from the verified token)
+  auth/                   OAuth provider, login routes, login page
+  identity/               phone to actor id, connector-signed backend token
+  mcp/                    server wiring, request handler, resources, prompts
+  tools/                  one file per tool, plus shared context
+  services/               friend, intelligence, wallet source, signals
+  mocks/                  everything fake: data/, backend/ (wallet), sms.ts
+  ui/                     product cards shown in the chat
+test/  eval/  scripts/  demo/
+```
+
+- **Sign-in** (`src/auth/`): OAuth with dynamic client registration, PKCE and rotating refresh
   tokens, the flow Claude and ChatGPT require. The login is two steps: send a random 6-digit code
-  (printed in the terminal as a mock SMS), then verify it. Limits: one code per phone per minute,
-  5 requests per minute per address, the code burns after 5 wrong tries, expires in 5 minutes.
-  Production would call Unloq's SendOtp and ValidateOtp instead.
-- **Identity** (`src/identity.ts`): the verified phone is stored against the access token (the
-  assistant only ever holds an opaque token). Each request resolves to a phone and a serving_meta
-  actor id. Backend calls carry a 60-second JWT signed by the connector with the actor id only, never the
+  (printed in the terminal as a mock SMS), then verify it. Any 10-digit number can sign in. Limits:
+  one code per phone per minute, 5 requests per minute per address, the code burns after 5 wrong
+  tries, 5-minute expiry. Production would call Unloq's SendOtp and ValidateOtp instead.
+- **Identity** (`src/identity/`): the verified phone is stored against the access token (the
+  assistant only holds an opaque token). Each request resolves to a phone and a serving_meta actor
+  id. Backend calls carry a 60-second JWT signed by the connector with the actor id only, never the
   phone and never the assistant's token. `whoami` shows who is signed in.
-- **Tools** (`src/server.ts`): `recommend_for_me`, `find_my_vouchers`, `find_deals`, `best_way_to_pay`,
-  `remember_for_me`, `my_saved_list`, `record_order`.
-- **Intelligence** (`src/intelligence.ts`, data in `src/data/activity.ts`): ranks vouchers by intent
+- **Authorisation**: numbers without demo data get an empty wallet. 8905464493 has person A's demo data. `UNLOQ_EXTRA_DEMO_PHONES=<numbers>`
+  gives extra numbers person A's demo data.
+- **Tools** (`src/tools/`): `recommend_for_me`, `find_my_vouchers`, `find_deals`, `best_way_to_pay`,
+  `remember_for_me`, `my_saved_list`, `record_order`, `whoami`.
+- **Intelligence** (`src/services/intelligence.ts`, data in `src/mocks/data/activity.ts`): ranks vouchers by intent
   (cart, visits, restock timing, expiry), picks cross-brand pairings only when the person has shown
   interest in the second brand, and finds things worth waiting for. Every score carries its reasons.
 - **Product cards** (`src/ui/deals-widget.ts`): MCP Apps view rendered inside the chat. Links go only

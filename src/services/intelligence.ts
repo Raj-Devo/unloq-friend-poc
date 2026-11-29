@@ -3,8 +3,8 @@
 // It decides which voucher matters most for this person right now, which cross-brand
 // pairing is worth suggesting, and when to say "wait". The rules are simple and explainable
 // on purpose: every score comes with the reasons we would show the person.
-import { BRANDS, PRODUCTS, UNLOCK_REWARDS, UPCOMING_SALES, DEMO_TODAY, type Category } from "./data/demo-data.ts";
-import { RESTOCK_DAYS, type Activity } from "./data/activity.ts";
+import { BRANDS, PRODUCTS, UNLOCK_REWARDS, UPCOMING_SALES, DEMO_TODAY, type Category } from "../mocks/data/demo-data.ts";
+import { RESTOCK_DAYS, type Activity } from "../mocks/data/activity.ts";
 
 const DAY = 86400000;
 const dayNumber = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / DAY;

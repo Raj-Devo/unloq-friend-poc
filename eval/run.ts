@@ -50,7 +50,7 @@ async function runScenario(s: Scenario) {
   const dataDir = join(RUN_DIR, "data", s.id);
   mkdirSync(dataDir, { recursive: true });
   const mcpConfig = join(dataDir, "mcp.json");
-  writeFileSync(mcpConfig, JSON.stringify({ mcpServers: { unloq: { command: process.execPath, args: [join(ROOT, "src", "stdio.ts")], env: { UNLOQ_POC_DATA_DIR: dataDir, ...(s.phone ? { UNLOQ_DEMO_PHONE: s.phone } : {}) } } } }));
+  writeFileSync(mcpConfig, JSON.stringify({ mcpServers: { unloq: { command: process.execPath, args: [join(ROOT, "index.ts"), "--stdio"], env: { UNLOQ_POC_DATA_DIR: dataDir, ...(s.phone ? { UNLOQ_DEMO_PHONE: s.phone } : {}) } } } }));
   const sessionId = randomUUID();
   const turns: Turn[] = [];
   for (let i = 0; i < s.turns.length; i++) {

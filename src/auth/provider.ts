@@ -10,8 +10,10 @@ import type { OAuthRegisteredClientsStore } from "@modelcontextprotocol/sdk/serv
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import type { OAuthClientInformationFull, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { InvalidGrantError, InvalidTokenError } from "@modelcontextprotocol/sdk/server/auth/errors.js";
-import { DEMO_USERS } from "./data/demo-data.ts";
-import { identityFor, maskPhone } from "./identity.ts";
+import { DEMO_USERS } from "../mocks/data/demo-data.ts";
+import { sendSms } from "../mocks/sms.ts";
+import { loginPage } from "./login-page.ts";
+import { identityFor, maskPhone } from "../identity/identity.ts";
 
 const ACCESS_TTL_S = 60 * 60;
 const REFRESH_TTL_S = 30 * 24 * 60 * 60;
@@ -86,12 +88,11 @@ export class UnloqOAuthProvider implements OAuthServerProvider {
     this.ipSends.set(ip, [...recent, now]);
     const phone10 = phone.replace(/\D/g, "").slice(-10);
     if (phone10.length !== 10) return { error: "Enter your 10-digit mobile number.", appName };
-    if (!DEMO_USERS[phone10]) return { error: "No Unloq vouchers found for that number. Demo numbers: 9000000001 or 9000000002.", appName };
     const existing = this.otps.get(phone10);
     if (existing && now - existing.sentAt < OTP_RESEND_MS) return { error: "Wait a minute before asking for another code.", appName };
     const code = process.env.UNLOQ_DEMO_OTP ?? String(randomInt(100000, 1000000));
     this.otps.set(phone10, { code, expiresAt: now + OTP_TTL_MS, sentAt: now, fails: 0 });
-    console.log(`\n┌─ MOCK SMS ─────────────────────────\n│ To ${phone10}: your Unloq code is ${code}\n└────────────────────────────────────\n`);
+    sendSms(phone10, `your Unloq code is ${code}`);
     return { phone: phone10, appName };
   }
 
@@ -118,7 +119,7 @@ export class UnloqOAuthProvider implements OAuthServerProvider {
     const url = new URL(p.params.redirectUri);
     url.searchParams.set("code", code);
     if (p.params.state) url.searchParams.set("state", p.params.state);
-    console.log(`[auth] ${DEMO_USERS[phone10]!.label} (${maskPhone(phone10)}) signed in for ${appName}`);
+    console.log(`[auth] ${DEMO_USERS[phone10]?.label ?? "Unloq user"} (${maskPhone(phone10)}) signed in for ${appName}`);
     this.completed.set(requestId, { redirect: url.toString(), at: Date.now() });
     return { redirect: url.toString() };
   }
@@ -164,48 +165,4 @@ export class UnloqOAuthProvider implements OAuthServerProvider {
     this.save();
     return { access_token: access, token_type: "Bearer", expires_in: ACCESS_TTL_S, refresh_token: refresh, scope: scopes.join(" ") };
   }
-}
-
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-
-export function loginPage(o: { requestId: string; appName: string; error?: string; phone?: string; step?: "phone" | "code" }) {
-  const codeStep = o.step === "code" && !!o.phone;
-  const body = codeStep
-    ? `<form method="post" action="/login" onsubmit="this.querySelector('button').disabled=true">
-  <input type="hidden" name="request_id" value="${esc(o.requestId)}">
-  <input type="hidden" name="phone" value="${esc(o.phone!)}">
-  <p>We sent a code to ${esc(maskPhone(o.phone!))}.</p>
-  <label for="otp">Code</label>
-  <input id="otp" name="otp" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" autofocus required>
-  <div class="demo">Demo: the SMS is printed in the connector's terminal.</div>
-  ${o.error ? `<div class="err">${esc(o.error)}</div>` : ""}
-  <button type="submit">Allow access</button>
-</form>`
-    : `<form method="post" action="/login/send" onsubmit="this.querySelector('button').disabled=true">
-  <input type="hidden" name="request_id" value="${esc(o.requestId)}">
-  <label for="phone">Mobile number</label>
-  <input id="phone" name="phone" inputmode="numeric" autocomplete="tel" placeholder="10-digit number" value="${esc(o.phone ?? "")}" autofocus required>
-  <div class="demo">Demo numbers: 9000000001 or 9000000002.</div>
-  ${o.error ? `<div class="err">${esc(o.error)}</div>` : ""}
-  <button type="submit">Send code</button>
-</form>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sign in to Unloq</title>
-<style>
-  :root{--bg:#f6f5f2;--card:#fff;--ink:#1d1b18;--muted:#6b665e;--line:#e4e0d8;--accent:#1f6f5c;--err:#a33a2b}
-  @media (prefers-color-scheme:dark){:root{--bg:#141311;--card:#1d1c19;--ink:#f1eee8;--muted:#a39d92;--line:#34312b;--accent:#5fbfa4;--err:#f08a7a}}
-  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh;padding:16px}
-  main{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:400px;width:100%;padding:28px}
-  h1{font-size:22px;margin:0 0 6px}p{color:var(--muted);margin:0 0 18px}
-  label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
-  input{width:100%;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink)}
-  button{margin-top:20px;width:100%;font-size:16px;font-weight:600;padding:12px;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer}
-  .consent{font-size:13px;margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
-  .err{color:var(--err);font-size:14px;margin-top:10px}.demo{font-size:13px;margin-top:6px;color:var(--muted)}
-</style></head><body><main>
-<h1>Sign in to Unloq</h1>
-<p>${esc(o.appName)} wants to use your Unloq vouchers.</p>
-${body}
-<div class="consent">${esc(o.appName)} will see your vouchers and Unloq offers, and can save things you ask it to remember. Unloq never sees your conversations. You can disconnect at any time from your assistant's settings.</div>
-</main></body></html>`;
 }

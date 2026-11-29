@@ -1,7 +1,7 @@
 import {
   BRANDS, PRODUCTS, NETWORK_OFFERS, PAYMENT_OFFERS, UNLOCK_REWARDS, UPCOMING_SALES, DEMO_TODAY,
   type Category,
-} from "./data/demo-data.ts";
+} from "../mocks/data/demo-data.ts";
 import type { WalletSource } from "./wallet-source.ts";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { Intelligence } from "./intelligence.ts";

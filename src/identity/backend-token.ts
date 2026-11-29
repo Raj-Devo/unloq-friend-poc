@@ -1,19 +1,12 @@
-// Who the signed-in person is, as the connector knows them. The phone comes from the verified
-// OTP login and is stored against the access token; the actor id is the stand-in for Unloq's
-// serving_meta actor (keyed by hashed phone). Every backend call carries a short-lived token
-// signed by the connector, never the assistant's own token.
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-
-export type Identity = { phone: string; actorId: string };
+// Every backend call carries a short-lived JWT signed by the connector, with the actor id only.
+// The assistant's own token and the phone number never travel to the backend.
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import type { Identity } from "./identity.ts";
 
 const SECRET = process.env.UNLOQ_BACKEND_SIGNING_KEY ?? randomBytes(32).toString("hex");
 const BACKEND_TOKEN_TTL_S = 60;
 const b64 = (v: string | Buffer) => Buffer.from(v).toString("base64url");
 const sign = (data: string) => createHmac("sha256", SECRET).update(data).digest();
-
-export const actorIdFor = (phone: string) => "sm_" + createHash("sha256").update(phone).digest("hex").slice(0, 16);
-export const identityFor = (phone: string): Identity => ({ phone, actorId: actorIdFor(phone) });
-export const maskPhone = (phone: string) => `${phone.slice(0, 2)}******${phone.slice(-2)}`;
 
 export function signBackendToken(id: Identity, now = Math.floor(Date.now() / 1000)): string {
   const head = b64(JSON.stringify({ alg: "HS256", typ: "JWT" }));

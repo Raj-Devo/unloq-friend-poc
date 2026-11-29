@@ -36,7 +36,7 @@ async function startTunnel(): Promise<string> {
 }
 
 async function startServer(publicUrl: string) {
-  const srv = spawn(process.execPath, [join(ROOT, "src", "http.ts")], { env: { ...process.env, PORT: String(PORT), PUBLIC_URL: publicUrl }, stdio: ["ignore", "pipe", "inherit"] });
+  const srv = spawn(process.execPath, [join(ROOT, "index.ts")], { env: { ...process.env, PORT: String(PORT), PUBLIC_URL: publicUrl }, stdio: ["ignore", "pipe", "inherit"] });
   children.push(srv);
   await new Promise<void>((ok) => srv.stdout!.on("data", (d) => { process.stdout.write(`[server] ${d}`); if (String(d).includes("listening")) ok(); }));
 }

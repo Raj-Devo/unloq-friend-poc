@@ -4,13 +4,13 @@
   "type": "module",
   "description": "POC: Unloq as the friend who knows every deal, as an MCP connector for ChatGPT and Claude",
   "scripts": {
-    "stdio": "node src/stdio.ts",
-    "http": "node src/http.ts",
+    "stdio": "node index.ts --stdio",
+    "http": "node index.ts",
     "smoke": "node test/smoke.ts",
     "eval": "node eval/run.ts",
     "signals": "node eval/signals-report.ts",
     "chat": "sh demo/chat.sh",
-    "inspect": "npx @modelcontextprotocol/inspector node src/stdio.ts",
+    "inspect": "npx @modelcontextprotocol/inspector node index.ts --stdio",
     "reset": "rm -rf runtime/users runtime/signals.jsonl runtime/auth.json",
     "oauth-test": "node test/oauth-flow.ts",
     "demo": "node scripts/demo.ts"
