@@ -80,7 +80,11 @@ test/  eval/  scripts/  demo/
 - **Intelligence** (`src/services/intelligence.ts`, data in `src/mocks/data/activity.ts`): ranks vouchers by intent
   (cart, visits, restock timing, expiry), picks cross-brand pairings only when the person has shown
   interest in the second brand, and finds things worth waiting for. Every score carries its reasons.
-- **Product cards** (`src/ui/deals-widget.ts`): MCP Apps view rendered inside the chat. Links go only
-  to the cards, not to the model, which keeps replies from sounding like ads.
+- **Product cards** (`src/ui/deals-widget.ts`): MCP Apps view rendered inside the chat, in the Unloq
+  widget style (purple accent, ticket-style voucher, expiry pill). Each card leads with a reason that is
+  true of that exact product, then the price you pay, the voucher as a ticket, a progress bar when you're
+  just under a voucher's minimum, and one action. At most three cards, follows the host's light/dark theme.
+  Card data and links travel in the result's `_meta`, never in the model's context. The button opens the
+  voucher's redeem URL exactly as the backend returns it.
 - **Data rules**: codes and pins never leave the server; only structured needs are logged
   (`runtime/signals.jsonl`), never conversation text.

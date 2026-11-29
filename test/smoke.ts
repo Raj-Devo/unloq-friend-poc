@@ -21,6 +21,11 @@ const call = async (name: string, args: Record<string, unknown> = {}) => {
   const r: any = await client.callTool({ name, arguments: args });
   return JSON.parse(r.content[0].text);
 };
+const cardsOf = async (name: string, args: Record<string, unknown> = {}) => {
+  const r: any = await client.callTool({ name, arguments: args });
+  return { model: r.content[0].text as string, cards: r._meta?.["unloq/cards"] as any[] };
+};
+
 let passed = 0;
 const check = (label: string, fn: () => void) => { fn(); passed++; console.log(`ok  ${label}`); };
 
@@ -89,6 +94,32 @@ check("intelligence: says wait for shirts because the Loomcraft sale starts in 5
 });
 check("recommendation cards carry no links for the model", () => assert.ok(!JSON.stringify(rec).includes("_link")));
 
+const jewelleryCards = await cardsOf("find_deals", { categories: ["jewellery"] });
+const halo = jewelleryCards.cards.find((c) => c.product.startsWith("Heart Halo"));
+const pearl = jewelleryCards.cards.find((c) => c.product.startsWith("Pearl Drop"));
+const hoops = jewelleryCards.cards.find((c) => c.product.startsWith("Minimal hoop"));
+check("cards: the button opens the backend redeem URL as returned", () => {
+  assert.equal(halo.action, "redeem");
+  assert.equal(halo.link, "https://lumenjewels.example/?unloq_voucher=offer_lum_1000");
+});
+check("cards: under a voucher's minimum the card shows the gap and links to the voucher's redeem URL", () => {
+  assert.equal(hoops.action, "view");
+  assert.equal(hoops.min_order_gap.needed_inr, 200);
+  assert.equal(hoops.link, "https://lumenjewels.example/?unloq_voucher=offer_lum_1000");
+});
+check("cards: a reason is shown only when it's true of that exact product", () => {
+  assert.equal(halo.reason, "In your cart for 2 days");
+  assert.equal(pearl.reason, "You viewed this 2 times this week");
+  assert.equal(hoops.reason, null);
+});
+check("cards: card data and links stay out of the model's context", () => {
+  assert.doesNotMatch(jewelleryCards.model, /_card|"link"/);
+});
+check("cards: price, saving and voucher match the model's numbers", () => {
+  assert.equal(halo.final_price_inr, 1499);
+  assert.equal(halo.saving_inr, 1000);
+  assert.deepEqual(halo.voucher, { value: "₹1,000 off", expires_on: "2026-12-06", days_left: 7 });
+});
 const shirts = await call("find_deals", { categories: ["apparel"] });
 check("upcoming Loomcraft sale is returned so the friend can say 'wait'", () => {
   assert.equal(shirts.upcoming_sales[0].starts_in_days, 5);

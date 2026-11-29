@@ -109,6 +109,33 @@ export class Friend {
     if (this.statePath) writeFileSync(this.statePath, JSON.stringify(this.extraVouchers, null, 2));
   }
 
+  // What a product card shows. Goes only to the card view, never into the model's context.
+  private card(o: {
+    brand: { name: string; websiteDomain: string }; product: { name: string; priceInr: number; goodFor: string; deliveryDays: number };
+    voucher?: WalletVoucher; discount: number; reason?: string | null; unlocks?: string | null; arrivesInTime?: boolean | null;
+  }) {
+    const gap = o.voucher && o.discount === 0 && o.voucher.minOrderInr > o.product.priceInr
+      ? { voucher_value: o.voucher.value, min_order_inr: o.voucher.minOrderInr, cart_inr: o.product.priceInr, needed_inr: o.voucher.minOrderInr - o.product.priceInr }
+      : null;
+    return {
+      brand: o.brand.name,
+      product: o.product.name,
+      good_for: o.product.goodFor,
+      reason: o.reason ?? null,
+      price_inr: o.product.priceInr,
+      final_price_inr: o.product.priceInr - o.discount,
+      saving_inr: o.discount,
+      voucher: o.voucher && o.discount > 0 ? { value: o.voucher.value, expires_on: o.voucher.expiresOn, days_left: o.voucher.daysLeft } : null,
+      min_order_gap: gap,
+      arrives_in_days: o.product.deliveryDays,
+      arrives_in_time: o.arrivesInTime ?? null,
+      unlocks: o.unlocks ?? null,
+      action: o.voucher && o.discount > 0 ? "redeem" : "view",
+      // The backend's redeem URL when a voucher applies, as returned; otherwise the brand's store.
+      link: o.voucher?.redeemLink || `https://${o.brand.websiteDomain}/`,
+    };
+  }
+
   async wallet() {
     const res = await this.source.fetchIssued();
     return [...normaliseWallet(res), ...this.extraVouchers];
@@ -165,7 +192,12 @@ export class Friend {
           also_unlocks: unlock && this.intel.unlockWorthMentioning(unlock.unlocksAtBrandId)
             ? `${unlock.rewardText} (min order ${inr(unlock.rewardMinOrderInr)}, valid ${unlock.rewardValidDays} days). Relevant because ${this.intel.unlockWorthMentioning(unlock.unlocksAtBrandId)}.`
             : null,
-          _link: `https://${brand.websiteDomain}/${owned && owned.d > 0 ? `?unloq_voucher=${owned.v.voucherId}` : ""}`,
+          _card: this.card({
+            brand, product: p, voucher: owned?.v, discount: owned?.d ?? 0,
+            reason: this.intel.labelForProduct(p.brandId, p.name),
+            arrivesInTime: daysToDeadline == null ? null : p.deliveryDays <= daysToDeadline,
+            unlocks: unlock && this.intel.unlockWorthMentioning(unlock.unlocksAtBrandId) ? `${unlock.rewardText}` : null,
+          }),
         };
       });
     const brandIds = new Set(PRODUCTS.filter((p) => args.categories.includes(p.category)).map((p) => p.brandId));
@@ -243,7 +275,7 @@ export class Friend {
         products.push({ brand: v.brand, product: prod.name, good_for: prod.goodFor, price: inr(prod.priceInr), price_with_your_voucher: pick.price_with_your_voucher,
           your_voucher_used: d > 0 ? `${v.value} (expires ${v.expiresOn})` : null, voucher_min_order_gap: pick.voucher_min_order_gap, arrives_in_days: prod.deliveryDays,
           arrives_in_time: null, why_for_you: s.reasons.slice(0, 1), also_unlocks: null,
-          _link: `https://${brandById(prod.brandId)!.websiteDomain}/${d > 0 ? `?unloq_voucher=${v.voucherId}` : ""}` });
+          _card: this.card({ brand: brandById(prod.brandId)!, product: prod, voucher: v, discount: d, reason: this.intel.labelForProduct(prod.brandId, prod.name) ?? s.labels[0] }) });
       }
       return pick;
     });

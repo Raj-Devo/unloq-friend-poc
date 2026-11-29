@@ -26,10 +26,10 @@ export function register(server: McpServer, ctx: ToolContext) {
     async (args) => {
       const r = await friend.findDeals({ categories: args.categories, budgetInr: args.budget_inr, neededBy: args.needed_by });
       signal("find_deals", args, r.products.length);
-      // Links go to the product cards only (result _meta is not part of the model's context).
-      const links = r.products.map((p: any) => p._link);
-      const forModel = { ...r, products: r.products.map(({ _link, ...p }: any) => p) };
-      return { ...json(forModel), structuredContent: forModel, _meta: { "unloq/links": links } };
+      // Cards and their links go to the card view only (result _meta is not part of the model's context).
+      const cards = r.products.map((p: any) => p._card);
+      const forModel = { ...r, products: r.products.map(({ _card, ...p }: any) => p) };
+      return { ...json(forModel), structuredContent: forModel, _meta: { "unloq/cards": cards } };
     },
   );
 }

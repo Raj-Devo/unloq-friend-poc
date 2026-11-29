@@ -25,9 +25,9 @@ export function register(server: McpServer, ctx: ToolContext) {
       const r: any = await friend.recommendForMe({ categories: args.categories });
       signal("recommend_for_me", args, r.top_picks?.length ?? 0);
       if (!r.products) return json(r);
-      const links = r.products.map((p: any) => p._link);
-      const forModel = { ...r, products: r.products.map(({ _link, ...p }: any) => p) };
-      return { ...json(forModel), structuredContent: forModel, _meta: { "unloq/links": links } };
+      const cards = r.products.map((p: any) => p._card);
+      const forModel = { ...r, products: r.products.map(({ _card, ...p }: any) => p) };
+      return { ...json(forModel), structuredContent: forModel, _meta: { "unloq/cards": cards } };
     },
   );
 }
