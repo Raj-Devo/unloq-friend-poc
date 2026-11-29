@@ -13,7 +13,8 @@
     "inspect": "npx @modelcontextprotocol/inspector node index.ts --stdio",
     "reset": "rm -rf runtime/users runtime/signals.jsonl runtime/auth.json",
     "oauth-test": "node test/oauth-flow.ts",
-    "demo": "node scripts/demo.ts"
+    "demo": "node scripts/demo.ts",
+    "start": "sh start.sh"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "^2.0.4",

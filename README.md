@@ -14,7 +14,7 @@ Demo data throughout; all brands, people and offers are fictional. The intellige
 ```sh
 brew install cloudflared          # once
 npm install                       # once; if ~/.npm errors, add --cache /tmp/npm-cache
-npm run demo -- --reset           # starts tunnel + connector, prints the URL to paste
+./start.sh --reset                # stops old tunnel/server, starts new ones, prints the URL to paste
 ```
 
 1. Claude → Settings → Connectors → Add custom connector → paste the printed `https://…/mcp` URL.
