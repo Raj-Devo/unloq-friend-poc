@@ -2,7 +2,7 @@
   "mcpServers": {
     "unloq": {
       "command": "node",
-      "args": ["src/stdio.ts"]
+      "args": ["index.ts", "--stdio"]
     }
   }
 }

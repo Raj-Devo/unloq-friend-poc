@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 const dataDir = mkdtempSync(join(tmpdir(), "unloq-poc-smoke-"));
 const transport = new StdioClientTransport({
   command: process.execPath,
-  args: [new URL("../src/stdio.ts", import.meta.url).pathname],
+  args: [new URL("../index.ts", import.meta.url).pathname, "--stdio"],
   env: { ...process.env, UNLOQ_POC_DATA_DIR: dataDir } as Record<string, string>,
 });
 const client = new Client({ name: "smoke", version: "0" });
@@ -25,8 +25,8 @@ let passed = 0;
 const check = (label: string, fn: () => void) => { fn(); passed++; console.log(`ok  ${label}`); };
 
 const { tools } = await client.listTools();
-check("seven tools registered with annotations", () => {
-  assert.deepEqual(tools.map((t) => t.name).sort(), ["best_way_to_pay", "find_deals", "find_my_vouchers", "my_saved_list", "recommend_for_me", "record_order", "remember_for_me"]);
+check("eight tools registered with annotations", () => {
+  assert.deepEqual(tools.map((t) => t.name).sort(), ["best_way_to_pay", "find_deals", "find_my_vouchers", "my_saved_list", "recommend_for_me", "record_order", "remember_for_me", "whoami"]);
   for (const t of tools) assert.ok(t.annotations && typeof t.annotations.readOnlyHint === "boolean", `${t.name} annotations`);
 });
 

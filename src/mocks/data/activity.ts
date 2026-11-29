@@ -26,6 +26,7 @@ export const ACTIVITY: Record<UserKey, Activity> = {
       { voucherId: "offer_lum_1000", event: "viewed", daysAgo: 2 },
     ],
   },
+  N: { personalisationConsent: true, visits: [], carts: [], voucherEvents: [] },
   B: {
     personalisationConsent: true,
     visits: [

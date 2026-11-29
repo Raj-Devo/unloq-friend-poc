@@ -14,7 +14,7 @@ const { chromium } = createRequire(import.meta.url)(playwrightPath);
 const client = new Client({ name: "widget-test", version: "0" });
 await client.connect(new StdioClientTransport({
   command: process.execPath,
-  args: [new URL("../src/stdio.ts", import.meta.url).pathname],
+  args: [new URL("../index.ts", import.meta.url).pathname, "--stdio"],
   env: { ...process.env, UNLOQ_POC_DATA_DIR: mkdtempSync(join(tmpdir(), "unloq-widget-")) },
 }));
 const { tools } = await client.listTools();

@@ -14,11 +14,11 @@ Demo data throughout; all brands, people and offers are fictional. The intellige
 ```sh
 brew install cloudflared          # once
 npm install                       # once; if ~/.npm errors, add --cache /tmp/npm-cache
-npm run demo -- --reset           # starts tunnel + connector, prints the URL to paste
+./start.sh --reset                # stops old tunnel/server, starts new ones, prints the URL to paste
 ```
 
 1. Claude → Settings → Connectors → Add custom connector → paste the printed `https://…/mcp` URL.
-2. Claude opens the Unloq sign-in page. Use `9000000001` (person A) or `9000000002` (person B), OTP `123456`.
+2. Claude opens the Unloq sign-in page. Use `9000000001` (person A) or `9000000002` (person B). The code is printed in the connector's terminal as a mock SMS.
 3. In a new chat, make sure Unloq is switched on in the tools menu.
 
 Keep the terminal open. A new run gives a new URL, so re-add the connector after restarting.
@@ -38,7 +38,7 @@ Keep the terminal open. A new run gives a new URL, so re-add the connector after
 
 ```sh
 node test/smoke.ts               # 19 checks: tools, maths, no codes leak, intelligence picks
-node test/oauth-flow.ts          # 15 checks: the OAuth flow Claude/ChatGPT run, per-person data
+node test/oauth-flow.ts          # 23 checks: OTP flow and limits, OAuth, per-person data, backend token
 WIDGET_TOOL=recommend_for_me node test/widget-render.mjs <path-to-playwright> out.png
 node eval/run.ts                 # 40 conversations through Claude with the connector, plus a reviewer
 node eval/signals-report.ts      # what Unloq learns: structured needs only, never chat text
@@ -46,15 +46,38 @@ node eval/signals-report.ts      # what Unloq learns: structured needs only, nev
 
 `eval/run.ts` uses the Claude Code CLI, so it bills to whoever is logged in to `claude` (under $1 a run).
 
-## How it fits together
+## Structure
 
-- **Sign-in** (`src/auth.ts`): OAuth with dynamic client registration, PKCE and refresh tokens, the
-  flow Claude and ChatGPT require. The login step is phone + OTP; the verified phone number goes into
-  the access token and is the only way the server knows who it is talking to. Demo OTP for now;
-  production would call Unloq's OTP service.
-- **Tools** (`src/server.ts`): `recommend_for_me`, `find_my_vouchers`, `find_deals`, `best_way_to_pay`,
-  `remember_for_me`, `my_saved_list`, `record_order`.
-- **Intelligence** (`src/intelligence.ts`, data in `src/data/activity.ts`): ranks vouchers by intent
+```
+index.ts                  entry: HTTP connector, or --stdio
+src/
+  config.ts               env and runtime paths
+  app.ts                  express app: logging, sign-in routes, /mcp
+  middleware/             request logger, bearer auth (phone from the verified token)
+  auth/                   OAuth provider, login routes, login page
+  identity/               phone to actor id, connector-signed backend token
+  mcp/                    server wiring, request handler, resources, prompts
+  tools/                  one file per tool, plus shared context
+  services/               friend, intelligence, wallet source, signals
+  mocks/                  everything fake: data/, backend/ (wallet), sms.ts
+  ui/                     product cards shown in the chat
+test/  eval/  scripts/  demo/
+```
+
+- **Sign-in** (`src/auth/`): OAuth with dynamic client registration, PKCE and rotating refresh
+  tokens, the flow Claude and ChatGPT require. The login is two steps: send a random 6-digit code
+  (printed in the terminal as a mock SMS), then verify it. Any 10-digit number can sign in. Limits:
+  one code per phone per minute, 5 requests per minute per address, the code burns after 5 wrong
+  tries, 5-minute expiry. Production would call Unloq's SendOtp and ValidateOtp instead.
+- **Identity** (`src/identity/`): the verified phone is stored against the access token (the
+  assistant only holds an opaque token). Each request resolves to a phone and a serving_meta actor
+  id. Backend calls carry a 60-second JWT signed by the connector with the actor id only, never the
+  phone and never the assistant's token. `whoami` shows who is signed in.
+- **Authorisation**: numbers without demo data get an empty wallet. 8905464493 has person A's demo data. `UNLOQ_EXTRA_DEMO_PHONES=<numbers>`
+  gives extra numbers person A's demo data.
+- **Tools** (`src/tools/`): `recommend_for_me`, `find_my_vouchers`, `find_deals`, `best_way_to_pay`,
+  `remember_for_me`, `my_saved_list`, `record_order`, `whoami`.
+- **Intelligence** (`src/services/intelligence.ts`, data in `src/mocks/data/activity.ts`): ranks vouchers by intent
   (cart, visits, restock timing, expiry), picks cross-brand pairings only when the person has shown
   interest in the second brand, and finds things worth waiting for. Every score carries its reasons.
 - **Product cards** (`src/ui/deals-widget.ts`): MCP Apps view rendered inside the chat. Links go only
