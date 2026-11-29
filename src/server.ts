@@ -8,6 +8,7 @@ import { ACTIVITY } from "./data/activity.ts";
 import { Intelligence } from "./intelligence.ts";
 import { Friend } from "./friend.ts";
 import { sourceFor } from "./wallet-source.ts";
+import { identityFor, maskPhone } from "./identity.ts";
 import { DEALS_WIDGET_URI, dealsWidgetHtml } from "./ui/deals-widget.ts";
 
 const DATA_DIR = process.env.UNLOQ_POC_DATA_DIR ?? join(dirname(fileURLToPath(import.meta.url)), "..", "runtime");
@@ -38,12 +39,14 @@ export function personForPhone(phone?: string): UserKey {
 }
 
 export function createServer(phone?: string) {
-  const userKey = personForPhone(phone ?? process.env.UNLOQ_DEMO_PHONE);
+  const signedInPhone = phone ?? process.env.UNLOQ_DEMO_PHONE ?? "9000000001";
+  const identity = identityFor(signedInPhone);
+  const userKey = personForPhone(signedInPhone);
   const userDir = join(DATA_DIR, "users", userKey);
   mkdirSync(userDir, { recursive: true });
   const MEMORY = join(userDir, "memory.json");
   const history = PURCHASE_HISTORIES[userKey];
-  const friend = new Friend(sourceFor(userKey), join(userDir, "unlocked-vouchers.json"), history, new Intelligence(ACTIVITY[userKey], history));
+  const friend = new Friend(sourceFor(identity), join(userDir, "unlocked-vouchers.json"), history, new Intelligence(ACTIVITY[userKey], history));
   const server = new McpServer(
     { name: "unloq", title: "Unloq", version: "0.1.0" },
     {
@@ -79,6 +82,26 @@ export function createServer(phone?: string) {
       const links = r.products.map((p: any) => p._link);
       const forModel = { ...r, products: r.products.map(({ _link, ...p }: any) => p) };
       return { ...json(forModel), structuredContent: forModel, _meta: { "unloq/links": links } };
+    },
+  );
+
+  server.registerTool(
+    "whoami",
+    {
+      title: "Who is signed in",
+      description: "Shows which Unloq account is connected (masked phone) and how long the sign-in lasts. Use when the person asks if they are signed in or which account is connected.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (_args, extra) => {
+      const expiresAt = extra.authInfo?.expiresAt;
+      return json({
+        signed_in_as: DEMO_USERS[signedInPhone]?.label,
+        phone: maskPhone(signedInPhone),
+        actor_id: identity.actorId,
+        scopes: extra.authInfo?.scopes,
+        token_expires_in_minutes: expiresAt ? Math.max(0, Math.round((expiresAt * 1000 - Date.now()) / 60000)) : null,
+      });
     },
   );
 

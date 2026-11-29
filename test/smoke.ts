@@ -25,8 +25,8 @@ let passed = 0;
 const check = (label: string, fn: () => void) => { fn(); passed++; console.log(`ok  ${label}`); };
 
 const { tools } = await client.listTools();
-check("seven tools registered with annotations", () => {
-  assert.deepEqual(tools.map((t) => t.name).sort(), ["best_way_to_pay", "find_deals", "find_my_vouchers", "my_saved_list", "recommend_for_me", "record_order", "remember_for_me"]);
+check("eight tools registered with annotations", () => {
+  assert.deepEqual(tools.map((t) => t.name).sort(), ["best_way_to_pay", "find_deals", "find_my_vouchers", "my_saved_list", "recommend_for_me", "record_order", "remember_for_me", "whoami"]);
   for (const t of tools) assert.ok(t.annotations && typeof t.annotations.readOnlyHint === "boolean", `${t.name} annotations`);
 });
 

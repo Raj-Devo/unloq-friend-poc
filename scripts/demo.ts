@@ -60,11 +60,11 @@ console.log(`
 ============================================================
   Unloq connector is ${ok ? "live" : "starting (could not confirm from this machine yet)"}
 
-  Paste this into Claude → Settings → Connectors → Add custom connector:
+  Paste this as the MCP server URL (ChatGPT: add custom MCP server, OAuth left empty; Claude: Add custom connector):
 
       ${publicUrl}/mcp
 
-  Sign in with 9000000001 (person A) or 9000000002 (person B), OTP 123456.
+  Sign in with 9000000001 (person A) or 9000000002 (person B), OTP printed in the terminal.
   Keep this window open during the demo. Ctrl+C stops everything.
 ${dryRun ? "  (dry run: no tunnel, only reachable from this machine)\n" : ""}============================================================
 `);

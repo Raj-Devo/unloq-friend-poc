@@ -1,4 +1,5 @@
-import { DEMO_WALLETS, type UserKey } from "./data/demo-data.ts";
+import { DEMO_WALLETS, DEMO_USERS, type UserKey } from "./data/demo-data.ts";
+import { actorIdFor, signBackendToken, verifyBackendToken, type Identity } from "./identity.ts";
 
 // Where a person's collected vouchers come from. The POC ships with demo data only.
 // To use real data, implement fetchIssued() against your own wallet service, returning the
@@ -7,14 +8,19 @@ export interface WalletSource {
   fetchIssued(): Promise<any>;
 }
 
+// Stands in for the Unloq backend: it accepts only a token signed by the connector and finds
+// the wallet from the actor id inside it, so the backend knows who is asking.
 export class DemoWalletSource implements WalletSource {
-  userKey: UserKey;
-  constructor(userKey: UserKey = "A") { this.userKey = userKey; }
+  identity: Identity;
+  constructor(identity: Identity) { this.identity = identity; }
   async fetchIssued() {
-    return structuredClone(DEMO_WALLETS[this.userKey]);
+    const { actorId } = verifyBackendToken(signBackendToken(this.identity));
+    const entry = Object.entries(DEMO_USERS).find(([phone]) => actorIdFor(phone) === actorId);
+    if (!entry) throw new Error("no wallet for this actor");
+    return structuredClone(DEMO_WALLETS[entry[1].userKey as UserKey]);
   }
 }
 
-export function sourceFor(userKey: UserKey): WalletSource {
-  return new DemoWalletSource(userKey);
+export function sourceFor(identity: Identity): WalletSource {
+  return new DemoWalletSource(identity);
 }
