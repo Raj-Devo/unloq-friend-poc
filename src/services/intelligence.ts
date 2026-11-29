@@ -14,7 +14,8 @@ const brandName = (id: string) => BRANDS.find((b) => b.id === id)?.name ?? id;
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 export type Purchase = { brandId: string; product: string; category: Category; orderedOn: string; amountInr: number };
-export type Signal = { score: number; reasons: string[] };
+// reasons are full sentences for the assistant; labels are the same facts, short, for the cards.
+export type Signal = { score: number; reasons: string[]; labels: string[] };
 
 export class Intelligence {
   activity: Activity;
@@ -38,28 +39,46 @@ export class Intelligence {
 
   // How much this person wants something from a brand right now, with reasons.
   interestIn(brandId: string): Signal {
-    if (!this.enabled) return { score: 0, reasons: [] };
+    if (!this.enabled) return { score: 0, reasons: [], labels: [] };
+    const labels: string[] = [];
     const reasons: string[] = [];
     let score = 0;
     for (const c of this.activity.carts.filter((c) => c.brandId === brandId && c.addedDaysAgo <= 14)) {
       score += 3;
       reasons.push(`${c.product} has been in your ${brandName(brandId)} cart for ${c.addedDaysAgo} days`);
+      labels.push(`In your cart for ${c.addedDaysAgo} ${c.addedDaysAgo === 1 ? "day" : "days"}`);
     }
     for (const v of this.activity.visits.filter((v) => v.brandId === brandId && v.daysAgo <= 7)) {
       score += 1 + Math.min(v.visitsLast7d, 4) * 0.5;
       reasons.push(`you looked at ${v.viewed.slice(0, 2).join(" and ")} at ${brandName(brandId)} ${v.visitsLast7d > 1 ? `${v.visitsLast7d} times this week` : "recently"}`);
+      labels.push(v.visitsLast7d > 1 ? `You viewed this ${v.visitsLast7d} times this week` : "You viewed this recently");
     }
     for (const r of this.restocksDue().filter((r) => r.brandId === brandId)) {
       score += 2;
       reasons.push(r.dueInDays <= 0 ? `your ${r.product} is probably running out` : `your ${r.product} will likely run out in about ${r.dueInDays} days`);
+      labels.push(r.dueInDays <= 0 ? "Yours is probably running out" : `Yours runs out in about ${r.dueInDays} days`);
     }
-    return { score, reasons };
+    return { score, reasons, labels };
+  }
+
+  // A short, true-for-this-product reason for a card, or null. Never borrows a reason from
+  // another product at the same brand.
+  labelForProduct(brandId: string, product: string): string | null {
+    if (!this.enabled) return null;
+    const cart = this.activity.carts.find((c) => c.brandId === brandId && c.product === product && c.addedDaysAgo <= 14);
+    if (cart) return `In your cart for ${cart.addedDaysAgo} ${cart.addedDaysAgo === 1 ? "day" : "days"}`;
+    const restock = this.restocksDue().find((r) => r.brandId === brandId && r.product === product);
+    if (restock) return restock.dueInDays <= 0 ? "Yours is probably running out" : `Yours runs out in about ${restock.dueInDays} days`;
+    const visit = this.activity.visits.find((v) => v.brandId === brandId && v.daysAgo <= 7 && v.viewed.includes(product));
+    if (visit) return visit.visitsLast7d > 1 ? `You viewed this ${visit.visitsLast7d} times this week` : "You viewed this recently";
+    return null;
   }
 
   // Ranks a voucher for this person, optionally for a stated need.
   scoreVoucher(v: { voucherId: string; brandId: string; categories: Category[]; daysLeft: number; flatInr: number | null; capInr: number | null }, categories?: Category[]): Signal {
     const interest = this.interestIn(v.brandId);
     const reasons = [...interest.reasons];
+    const labels = [...interest.labels];
     let score = interest.score + (v.flatInr ?? v.capInr ?? 0) / 500;
     if (categories?.length) {
       if (v.categories.some((c) => categories.includes(c))) score += 2;
@@ -68,9 +87,10 @@ export class Intelligence {
     if (interest.score > 0 && v.daysLeft <= 10) {
       score += 1.5;
       reasons.push(`the voucher expires in ${v.daysLeft} days`);
+      labels.push(`Voucher ends in ${v.daysLeft} days`);
     }
     if (this.activity.voucherEvents.some((e) => e.voucherId === v.voucherId && e.event === "redeem_clicked")) score += 1;
-    return { score: Math.round(score * 10) / 10, reasons };
+    return { score: Math.round(score * 10) / 10, reasons, labels };
   }
 
   // Whether to surface "buying at A unlocks a voucher at B": only if Unloq's data says the
