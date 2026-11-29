@@ -13,9 +13,9 @@ function logRequest(body: any, phone?: string) {
 }
 
 // Stateless: a fresh server per request, scoped to the person the token belongs to.
-export async function handleMcp(req: Request, res: Response, phone?: string, assistant?: string) {
+export async function handleMcp(req: Request, res: Response, phone?: string) {
   logRequest(req.body, phone);
-  const server = createServer(phone, assistant);
+  const server = createServer(phone);
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   res.on("close", () => {
     transport.close();

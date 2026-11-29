@@ -5,7 +5,6 @@ import {
 import type { WalletSource } from "./wallet-source.ts";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { Intelligence } from "./intelligence.ts";
-import { trackedLink } from "./redeem-link.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 const today = () => new Date(`${DEMO_TODAY}T12:00:00+05:30`);
@@ -99,10 +98,8 @@ export class Friend {
   history: Purchase[];
   intel: Intelligence;
   extraVouchers: WalletVoucher[] = [];
-  assistant?: string;
-  constructor(source: WalletSource, statePath: string | null = null, history: Purchase[] = [], intel?: Intelligence, assistant?: string) {
+  constructor(source: WalletSource, statePath: string | null = null, history: Purchase[] = [], intel?: Intelligence) {
     this.source = source;
-    this.assistant = assistant;
     this.history = history;
     this.intel = intel ?? new Intelligence({ personalisationConsent: false, visits: [], carts: [], voucherEvents: [] }, history);
     this.statePath = statePath;
@@ -112,17 +109,10 @@ export class Friend {
     if (this.statePath) writeFileSync(this.statePath, JSON.stringify(this.extraVouchers, null, 2));
   }
 
-  // A link to the brand for this card: the backend's redeem URL when a voucher applies, else the
-  // brand's store, with attribution added in one place.
-  private linkTo(brandDomain: string, voucher: WalletVoucher | undefined, tool: string, position: number) {
-    const base = voucher?.redeemLink || `https://${brandDomain}/`;
-    return trackedLink(base, { assistant: this.assistant, tool, position }, voucher?.voucherId);
-  }
-
   // What a product card shows. Goes only to the card view, never into the model's context.
   private card(o: {
     brand: { name: string; websiteDomain: string }; product: { name: string; priceInr: number; goodFor: string; deliveryDays: number };
-    voucher?: WalletVoucher; discount: number; reason?: string; unlocks?: string | null; arrivesInTime?: boolean | null; tool: string; position: number;
+    voucher?: WalletVoucher; discount: number; reason?: string | null; unlocks?: string | null; arrivesInTime?: boolean | null;
   }) {
     const gap = o.voucher && o.discount === 0 && o.voucher.minOrderInr > o.product.priceInr
       ? { voucher_value: o.voucher.value, min_order_inr: o.voucher.minOrderInr, cart_inr: o.product.priceInr, needed_inr: o.voucher.minOrderInr - o.product.priceInr }
@@ -141,7 +131,8 @@ export class Friend {
       arrives_in_time: o.arrivesInTime ?? null,
       unlocks: o.unlocks ?? null,
       action: o.voucher && o.discount > 0 ? "redeem" : "view",
-      link: this.linkTo(o.brand.websiteDomain, o.voucher, o.tool, o.position),
+      // The backend's redeem URL when a voucher applies, as returned; otherwise the brand's store.
+      link: o.voucher?.redeemLink || `https://${o.brand.websiteDomain}/`,
     };
   }
 
@@ -163,7 +154,7 @@ export class Friend {
       expires_on: v.expiresOn,
       days_left: v.daysLeft,
       collected_from: v.collectedAt ? `collected after an order at ${v.collectedAt}` : "collected in Unloq",
-      redeem_link: trackedLink(v.redeemLink, { assistant: this.assistant, tool: "find_my_vouchers" }, v.voucherId),
+      redeem_link: v.redeemLink,
     });
     return {
       vouchers_that_fit: fitting
@@ -181,7 +172,7 @@ export class Friend {
     const daysToDeadline = args.neededBy ? daysUntil(`${args.neededBy}T23:59:59+05:30`) : null;
     const products = PRODUCTS.filter((p) => args.categories.includes(p.category))
       .filter((p) => !args.budgetInr || p.priceInr <= args.budgetInr * 1.5)
-      .map((p, i) => {
+      .map((p) => {
         const brand = brandById(p.brandId)!;
         const owned = wallet.filter((v) => v.brandId === p.brandId)
           .map((v) => ({ v, d: voucherDiscount(v, p.priceInr) }))
@@ -202,7 +193,7 @@ export class Friend {
             ? `${unlock.rewardText} (min order ${inr(unlock.rewardMinOrderInr)}, valid ${unlock.rewardValidDays} days). Relevant because ${this.intel.unlockWorthMentioning(unlock.unlocksAtBrandId)}.`
             : null,
           _card: this.card({
-            brand, product: p, voucher: owned?.v, discount: owned?.d ?? 0, tool: "find_deals", position: i + 1,
+            brand, product: p, voucher: owned?.v, discount: owned?.d ?? 0,
             reason: this.intel.labelForProduct(p.brandId, p.name),
             arrivesInTime: daysToDeadline == null ? null : p.deliveryDays <= daysToDeadline,
             unlocks: unlock && this.intel.unlockWorthMentioning(unlock.unlocksAtBrandId) ? `${unlock.rewardText}` : null,
@@ -241,7 +232,8 @@ export class Friend {
     const unlock = UNLOCK_REWARDS.find((u) => u.buyAtBrandId === brand.id && args.cartTotalInr >= u.minOrderInr);
     const gap = wallet.filter((v) => voucherDiscount(v, args.cartTotalInr) === 0 && v.minOrderInr > args.cartTotalInr)
       .map((v) => `Adding ${inr(v.minOrderInr - args.cartTotalInr)} more would let you use your ${v.value} voucher. Only worth it if you need something else from ${brand.name}.`);
-    const link = new URL(bestVoucher?.d ? bestVoucher.v.redeemLink : `https://${brand.websiteDomain}/checkout`);
+    const link = new URL(`https://${brand.websiteDomain}/checkout`);
+    if (bestVoucher?.d) link.searchParams.set("unloq_voucher", bestVoucher.v.voucherId);
     if (bestPay?.d) link.searchParams.set("unloq_pay_offer", bestPay.o.offerId);
     return {
       brand: brand.name,
@@ -254,7 +246,7 @@ export class Friend {
         ? `${unlock.rewardText}. Relevant because ${this.intel.unlockWorthMentioning(unlock.unlocksAtBrandId)}.`
         : null,
       minimum_order_tips: gap,
-      checkout_link: trackedLink(link.toString(), { assistant: this.assistant, tool: "best_way_to_pay" }, bestVoucher?.d ? bestVoucher.v.voucherId : null),
+      checkout_link: link.toString(),
       how_a_friend_uses_this: "Give the final price and how to pay, briefly. also_unlocks is filled only when it's relevant to this person. Mention minimum_order_tips only if they need the extra item. Payment happens on the brand's own checkout, where the person approves it.",
     };
   }
@@ -283,7 +275,7 @@ export class Friend {
         products.push({ brand: v.brand, product: prod.name, good_for: prod.goodFor, price: inr(prod.priceInr), price_with_your_voucher: pick.price_with_your_voucher,
           your_voucher_used: d > 0 ? `${v.value} (expires ${v.expiresOn})` : null, voucher_min_order_gap: pick.voucher_min_order_gap, arrives_in_days: prod.deliveryDays,
           arrives_in_time: null, why_for_you: s.reasons.slice(0, 1), also_unlocks: null,
-          _card: this.card({ brand: brandById(prod.brandId)!, product: prod, voucher: v, discount: d, reason: this.intel.labelForProduct(prod.brandId, prod.name) ?? s.labels[0], tool: "recommend_for_me", position: products.length + 1 }) });
+          _card: this.card({ brand: brandById(prod.brandId)!, product: prod, voucher: v, discount: d, reason: this.intel.labelForProduct(prod.brandId, prod.name) ?? s.labels[0] }) });
       }
       return pick;
     });

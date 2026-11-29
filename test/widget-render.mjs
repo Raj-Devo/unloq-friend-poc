@@ -1,6 +1,6 @@
 // Renders the in-chat product cards in Chromium with a minimal stand-in host that speaks the
 // MCP Apps postMessage protocol (ui/initialize, then ui/notifications/tool-result), and saves
-// a screenshot, then taps the first card's button and checks the link the host is asked to open.
+// a screenshot, then taps the first card's button and reports the link the host is asked to open.
 // Usage: [WIDGET_TOOL=recommend_for_me] [THEME=dark] [WIDTH=390] node test/widget-render.mjs <path-to-playwright> <out.png>
 import { createRequire } from "node:module";
 import { writeFileSync, mkdtempSync } from "node:fs";
@@ -73,7 +73,6 @@ await page.screenshot({ path: outPng, fullPage: true });
 await frame.locator(".unloq-cta").first().click();
 await page.waitForFunction(() => window.opened, null, { timeout: 5000 });
 const opened = await page.evaluate(() => window.opened);
-const params = Object.fromEntries(new URL(opened).searchParams);
 const leaksCode = JSON.stringify(result).includes("DEMO") || /DEMO|pin=/i.test(opened);
-console.log(JSON.stringify({ uri, theme: THEME, width: WIDTH, cards, firstPrice, firstCta, opened, params, leaksCode, overflowsPage }));
+console.log(JSON.stringify({ uri, theme: THEME, width: WIDTH, cards, firstPrice, firstCta, opened, leaksCode, overflowsPage }));
 await browser.close();

@@ -135,10 +135,6 @@ try {
     assert.deepEqual(walletB.vouchers_that_fit.map((v: any) => v.brand).sort(), ["Bloom & Petal", "Loomcraft", "NestHome"]);
   });
 
-  await check("links record which assistant sent the shopper (utm_medium=claude for a client registered as Claude)", () => {
-    for (const v of walletA.vouchers_that_fit) assert.equal(new URL(v.redeem_link).searchParams.get("utm_medium"), "claude");
-  });
-
   const recB = await tool(tokB.access_token, "recommend_for_me");
   await check("person B's recommendations come from B's own activity: wait for the NestHome sale", () => {
     assert.ok(recB.better_to_wait.some((w: any) => w.brand === "NestHome"));

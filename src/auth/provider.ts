@@ -147,8 +147,7 @@ export class UnloqOAuthProvider implements OAuthServerProvider {
   async verifyAccessToken(t: string): Promise<AuthInfo> {
     const a = this.state.access[t];
     if (!a || a.expiresAt < Date.now() / 1000) throw new InvalidTokenError("Invalid or expired token");
-    const assistant = this.state.clients[a.clientId]?.client_name;
-    return { token: t, clientId: a.clientId, scopes: a.scopes, expiresAt: a.expiresAt, extra: { phone: a.phone, assistant, ...identityFor(a.phone) } };
+    return { token: t, clientId: a.clientId, scopes: a.scopes, expiresAt: a.expiresAt, extra: { phone: a.phone, ...identityFor(a.phone) } };
   }
 
   async revokeToken(_client: OAuthClientInformationFull, request: { token: string }) {

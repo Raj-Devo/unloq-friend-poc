@@ -84,12 +84,7 @@ test/  eval/  scripts/  demo/
   widget style (purple accent, ticket-style voucher, expiry pill). Each card leads with a reason that is
   true of that exact product, then the price you pay, the voucher as a ticket, a progress bar when you're
   just under a voucher's minimum, and one action. At most three cards, follows the host's light/dark theme.
-  Card data and links travel in the result's `_meta`, never in the model's context.
-- **Redeem links** (`src/services/redeem-link.ts`): every link starts from the backend's redeem URL and
-  adds the attribution the Unloq Offer SDK reads on the brand's store: `utm_source=unloq`,
-  `utm_term=base64(offer id)` (opens that voucher on landing), `utm_medium` = which assistant
-  (`claude`, `chatgpt`, …, from the client name it registered with), `utm_campaign=ai_friend`
-  (avoids the campaigns that switch on other landing flows), `utm_content` = tool and card position,
-  `placement=ai_chat`. Nothing identifying the person is ever added.
+  Card data and links travel in the result's `_meta`, never in the model's context. The button opens the
+  voucher's redeem URL exactly as the backend returns it.
 - **Data rules**: codes and pins never leave the server; only structured needs are logged
   (`runtime/signals.jsonl`), never conversation text.

@@ -19,7 +19,7 @@ export function personForPhone(phone?: string): UserKey {
   return (phone && DEMO_USERS[phone]?.userKey) || "N";
 }
 
-export function createServer(phone?: string, assistant?: string) {
+export function createServer(phone?: string) {
   const signedInPhone = phone ?? process.env.UNLOQ_DEMO_PHONE ?? "9000000001";
   const identity = identityFor(signedInPhone);
   const userKey = personForPhone(signedInPhone);
@@ -27,7 +27,7 @@ export function createServer(phone?: string, assistant?: string) {
   mkdirSync(userDir, { recursive: true });
   const memoryPath = join(userDir, "memory.json");
   const history = PURCHASE_HISTORIES[userKey];
-  const friend = new Friend(sourceFor(identity), join(userDir, "unlocked-vouchers.json"), history, new Intelligence(ACTIVITY[userKey], history), assistant);
+  const friend = new Friend(sourceFor(identity), join(userDir, "unlocked-vouchers.json"), history, new Intelligence(ACTIVITY[userKey], history));
   const server = new McpServer(
     { name: "unloq", title: "Unloq", version: "0.1.0" },
     {

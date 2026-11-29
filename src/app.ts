@@ -6,7 +6,7 @@
 import express from "express";
 import { config } from "./config.ts";
 import { requestLogger } from "./middleware/request-logger.ts";
-import { assistantFromToken, bearerAuth, phoneFromToken } from "./middleware/bearer-auth.ts";
+import { bearerAuth, phoneFromToken } from "./middleware/bearer-auth.ts";
 import { UnloqOAuthProvider } from "./auth/provider.ts";
 import { installAuthRoutes } from "./auth/routes.ts";
 import { handleMcp } from "./mcp/handler.ts";
@@ -21,7 +21,7 @@ export function createApp() {
     const mcpUrl = new URL(`${config.publicUrl}/mcp`);
     const provider = new UnloqOAuthProvider(config.authStatePath);
     installAuthRoutes(app, provider, config.publicUrl, mcpUrl);
-    app.post("/mcp", bearerAuth(provider, mcpUrl), express.json(), (req, res) => handleMcp(req, res, phoneFromToken(req), assistantFromToken(req)));
+    app.post("/mcp", bearerAuth(provider, mcpUrl), express.json(), (req, res) => handleMcp(req, res, phoneFromToken(req)));
   } else {
     app.post("/mcp", express.json(), (req, res) => handleMcp(req, res));
   }
